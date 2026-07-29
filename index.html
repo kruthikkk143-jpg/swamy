@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>payment</title>
+  <style>
+    :root{
+      --bg:#eef6fb;
+      --card:#fff;
+      --accent:#0b6fb7;
+      --muted:#566;
+    }
+    *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg),#fff);display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:100%;max-width:880px;background:var(--card);padding:20px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+    h1{text-align:center;color:var(--accent);margin:0 0 12px}
+    fieldset{border:1px solid rgba(11,111,183,0.12);padding:12px;border-radius:8px;margin:10px 0;background:linear-gradient(180deg, rgba(11,111,183,0.02), transparent)}
+    legend{color:var(--accent);font-weight:600}
+    .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}
+    label{width:160px;color:var(--muted)}
+    input[type="text"],input[type="search"],input[type="date"],input[type="number"],input[type="email"],input[type="password"]{padding:8px;border:1px solid #d1e3f2;border-radius:6px;width:260px}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+    button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer}
+    button.secondary{background:#6c757d}
+    a.link{background:transparent;color:var(--accent);border:none;padding:6px 10px;border-radius:6px;text-decoration:underline;cursor:pointer}
+    a.link.secondary{color:#fff;background:#6c757d;text-decoration:none}
+    #msg{margin-top:8px;color:green;font-size:14px}
+    .saved-list{margin-top:12px;border-top:1px dashed #eee;padding-top:8px}
+    .saved-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f2f6fb}
+    .saved-item .btn-group{display:flex;gap:8px;align-items:center}
+    .saved-item .share{font-size:12px;color:var(--muted);margin-left:8px}
+    .saved-item button.load{background:#0b6fb722;color:var(--accent);border:1px solid rgba(11,111,183,0.12);padding:6px 8px;border-radius:6px}
+    .saved-item button.delete{background:#ffeded;color:#b00000;border:1px solid #f5c2c2;padding:6px 8px;border-radius:6px}
+    .total-charges{font-size:14px;color:var(--muted)}
+    .small-link{font-size:12px;padding:6px 8px;border-radius:6px;background:#f0f8ff;color:var(--accent);text-decoration:none;border:1px solid rgba(11,111,183,0.08)}
+  </style>
+</head>
+<body>
+  <div class="card" id="loginCard">
+    <h1>Login</h1>
+    <form id="loginForm" onsubmit="return false;">
+      <div class="row">
+        <label for="loginEmail">Email:</label>
+        <input id="loginEmail" type="email" placeholder="you@example.com" required>
+      </div>
+      <div class="row">
+        <label for="loginPassword">Password:</label>
+        <input id="loginPassword" type="password" placeholder="Password" required>
+      </div>
+      <div class="actions">
+        <button type="button" id="btnLogin">Login</button>
+        <button type="button" id="btnCreateAccount" class="secondary">Create Account</button>
+      </div>
+      <div id="loginMsg" aria-live="polite"></div>
+    </form>
+  </div>
+
+  <div class="card" id="paymentCard" hidden>
+    <h1>PAYMENT</h1>
+
+    <form id="paymentForm" onsubmit="return false;">
+      <fieldset>
+        <legend>Patient Information</legend>
+        <div class="row">
+          <label for="date">Date:</label>
+          <input id="date" name="date" type="date" required>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+            <input id="search" type="search" placeholder="Search">
+            <button type="button" id="btnSearch" class="secondary">Search</button>
+          </div>
+        </div>
+        <div class="row">
+          <label for="fullname">Full Name:</label>
+          <input id="fullname" name="fullname" type="text" placeholder="Full Name" required>
+        </div>
+        <div class="row">
+          <label for="relation">Relation:</label>
+          <input id="relation" name="relation" type="text" placeholder="Relation" required>
+        </div>
+        <div class="row">
+          <label for="diagnosis">Diagnosis:</label>
+          <input id="diagnosis" name="diagnosis" type="text" placeholder="Diagnosis" required>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Amount Details</legend>
+        <div class="row">
+          <label for="total">Total:</label>
+          <input id="total" name="total" type="number" placeholder="Amount" required>
+        </div>
+        <div class="row">
+          <label for="charge">Charge:</label>
+          <input id="charge" name="charge" type="number" placeholder="Amount" required>
+        </div>
+        <div class="row">
+          <label for="remaining">Remaining Amount:</label>
+          <input id="remaining" name="remaining" type="number" placeholder="Amount" required readonly>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <a href="#" id="lnkCreate" class="link secondary">Create</a>
+        <button type="button" id="btnEdit">Edit</button>
+        <button type="button" id="btnSave">Save</button>
+        <button type="button" id="btnLogout" class="secondary">Logout</button>
+      </div>
+
+      <div id="msg" aria-live="polite"></div>
+    </form>
+
+    <div class="saved-list" id="savedList" hidden>
+      <strong>Saved records</strong>
+      <div id="items"></div>
+    </div>
+  </div>
+
+  <script>
+    const loginCard = document.getElementById('loginCard');
+    const paymentCard = document.getElementById('paymentCard');
+    const loginForm = document.getElementById('loginForm');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+    const btnLogin = document.getElementById('btnLogin');
+    const btnCreateAccount = document.getElementById('btnCreateAccount');
+    const loginMsg = document.getElementById('loginMsg');
+
+    const form = document.getElementById('paymentForm');
+    const inputs = Array.from(form.querySelectorAll('input'));
+    const btnSave = document.getElementById('btnSave');
+    const btnEdit = document.getElementById('btnEdit');
+    const btnLogout = document.getElementById('btnLogout');
+    const msg = document.getElementById('msg');
+    const savedList = document.getElementById('savedList');
+    const items = document.getElementById('items');
+    const STORAGE_KEY = 'kruthik_payments_v1';
+    const USER_KEY = 'kruthik_users_v1';
+    const SESSION_KEY = 'kruthik_session_v1';
+
+    function showPayment() {
+      loginCard.hidden = true;
+      paymentCard.hidden = false;
+    }
+
+    function showLogin(message, color = 'green') {
+      loginMsg.style.color = color;
+      loginMsg.textContent = message;
+      loginCard.hidden = false;
+      paymentCard.hidden = true;
+    }
+
+    function setDisabled(flag) {
+      inputs.forEach(i => i.disabled = flag && i.id !== 'search');
+      btnSave.disabled = flag;
+    }
+
+    function calculateRemaining() {
+      const total = Number(document.getElementById('total').value) || 0;
+      const charge = Number(document.getElementById('charge').value) || 0;
+      document.getElementById('remaining').value = Math.max(0, total - charge);
+    }
+
+    function getUsers() {
+      return JSON.parse(localStorage.getItem(USER_KEY) || '[]');
+    }
+
+    function saveUsers(users) {
+      localStorage.setItem(USER_KEY, JSON.stringify(users));
+    }
+
+    function loginUser() {
+      const email = loginEmail.value.trim().toLowerCase();
+      const password = loginPassword.value.trim();
+      const users = getUsers();
+      const user = users.find(u => u.email === email && u.password === password);
+      if (!user) {
+        showLogin('Invalid email or password', 'crimson');
+        return;
+      }
+      localStorage.setItem(SESSION_KEY, email);
+      showPayment();
+      loadLast();
+    }
+
+    function createAccount() {
+      const email = loginEmail.value.trim().toLowerCase();
+      const password = loginPassword.value.trim();
+      if (!email || !password) {
+        showLogin('Email and password are required', 'crimson');
+        return;
+      }
+      const users = getUsers();
+      if (users.find(u => u.email === email)) {
+        showLogin('This email already exists', 'crimson');
+        return;
+      }
+      users.push({ email, password });
+      saveUsers(users);
+      localStorage.setItem(SESSION_KEY, email);
+      showPayment();
+      loadLast();
+    }
+
+    function logoutUser() {
+      localStorage.removeItem(SESSION_KEY);
+      loginEmail.value = 'swamy@gmail.com';
+      loginPassword.value = 'Swamy@123';
+      showLogin('Logged out successfully', 'black');
+      form.reset();
+      setDisabled(false);
+      savedList.hidden = true;
+      items.innerHTML = '';
+      history.replaceState(null, '', location.pathname);
+    }
+
+    function loadFromQuery() {
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id');
+      if (!id) return false;
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const rec = all.find(r => r.id === id);
+      if (!rec) return false;
+      for (const k in rec) {
+        const el = document.getElementById(k);
+        if (el) el.value = rec[k];
+      }
+      calculateRemaining();
+      setDisabled(true);
+      msg.style.color = 'green';
+      msg.textContent = 'Loaded record from URL';
+      return true;
+    }
+
+    function loadLast(){
+      if (loadFromQuery()) {
+        renderList();
+        return;
+      }
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if(all.length){
+        const last = all[all.length - 1];
+        for(const k in last) {
+          const el = document.getElementById(k);
+          if(el) el.value = last[k];
+        }
+        calculateRemaining();
+        setDisabled(true);
+        renderList();
+      } else {
+        setDisabled(false);
+      }
+    }
+
+    function renderList(){
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      items.innerHTML = '';
+      if(!all.length){ savedList.hidden = true; return; }
+      savedList.hidden = false;
+      all.slice().reverse().forEach((rec) => {
+        const div = document.createElement('div');
+        div.className = 'saved-item';
+
+        const left = document.createElement('div');
+        left.textContent = (rec.fullname || '') + ' — ' + (rec.date || '');
+
+        const group = document.createElement('div');
+        group.className = 'btn-group';
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'load';
+        loadBtn.textContent = 'Load';
+        loadBtn.addEventListener('click', () => {
+          for(const k in rec){
+            const el = document.getElementById(k);
+            if(el) el.value = rec[k];
+          }
+          calculateRemaining();
+          setDisabled(true);
+          msg.style.color = 'green';
+          msg.textContent = 'Loaded saved record';
+        });
+
+        const share = document.createElement('a');
+        share.className = 'small-link share';
+        const url = location.origin + location.pathname + '?id=' + encodeURIComponent(rec.id);
+        share.href = url;
+        share.target = '_blank';
+        share.rel = 'noopener';
+        share.textContent = 'Open';
+
+        group.appendChild(loadBtn);
+        group.appendChild(share);
+
+        div.appendChild(left);
+        div.appendChild(group);
+        items.appendChild(div);
+      });
+    }
+
+    btnSave.addEventListener('click', () => {
+      if(!form.checkValidity()){
+        msg.style.color = 'crimson';
+        msg.textContent = 'Please fill required fields';
+        return;
+      }
+      calculateRemaining();
+      const data = {};
+      inputs.forEach(i => { if(i.name) data[i.id] = i.value; });
+      data._savedAt = new Date().toISOString();
+      data.id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8);
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      all.push(data);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      msg.style.color = 'green';
+      msg.innerHTML = 'Saved — shareable link: <a href="' + (location.origin + location.pathname + '?id=' + encodeURIComponent(data.id)) + '" target="_blank" class="small-link">Open</a>';
+      setDisabled(true);
+      renderList();
+    });
+
+    btnEdit.addEventListener('click', () => {
+      setDisabled(false);
+      msg.style.color = 'black';
+      msg.textContent = 'Editing enabled';
+      document.getElementById('fullname').focus();
+    });
+
+    document.getElementById('btnSearch').addEventListener('click', () => {
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      if(!q) return;
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const found = all.find(r => (r.fullname || '').toLowerCase().includes(q));
+      if(found){
+        for(const k in found){
+          const el = document.getElementById(k);
+          if(el) el.value = found[k];
+        }
+        calculateRemaining();
+        setDisabled(true);
+        msg.style.color = 'green';
+        msg.textContent = 'Found and loaded';
+      } else {
+        msg.style.color = 'crimson';
+        msg.textContent = 'No match';
+      }
+    });
+
+    const lnkCreate = document.getElementById('lnkCreate');
+    lnkCreate.addEventListener('click', (e) => {
+      e.preventDefault();
+      inputs.forEach(i => { if(i.id !== 'search') i.value = ''; });
+      setDisabled(false);
+      msg.style.color = 'black';
+      msg.textContent = 'New record — enter details and Save';
+      document.getElementById('date').focus();
+      history.replaceState(null, '', location.pathname);
+    });
+
+    btnLogin.addEventListener('click', loginUser);
+    btnCreateAccount.addEventListener('click', createAccount);
+    btnLogout.addEventListener('click', logoutUser);
+
+    document.getElementById('total').addEventListener('input', calculateRemaining);
+    document.getElementById('charge').addEventListener('input', calculateRemaining);
+
+    const sessionEmail = localStorage.getItem(SESSION_KEY);
+    if (sessionEmail) {
+      showPayment();
+      loadLast();
+    } else {
+      showLogin('Enter email and password to login, or create an account.', 'black');
+    }
+  </script>
+</body>
+</html>
